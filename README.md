@@ -3,20 +3,24 @@
 A partner pricing app for PESTABLE subcontractors. It's one file (`index.html`) with no build step, made for phones.
 
 ## How a subcontractor uses it
-**⚡ Quick price** (two taps):
-1. Tap the pest. Each tile shows the standard price, or says "PESTABLE quotes".
-2. For general pests only, tap the property type.
+**⚡ Quick price**
+1. **Property:** unit/apartment, single-storey house or double-storey house. For units, **German cockroach is ticked automatically** because it's the most common unit job.
+2. **What does the job need?** Tick everything that applies:
+   - German cockroaches and general pests (general pest is priced by the property).
+   - **Fleas: which situation?** Two clearly separate options, and only one can be picked:
+     - 🔑 **End of lease, no active fleas:** preventative, 1 visit, certificate. $202.50.
+     - 🐾 **Active flea infestation** (fleas or bites seen now): 2 visits, PESTABLE quotes.
+   - Other pests PESTABLE quotes: bed bugs, mites, book mites, bird lice, rats and mice.
+3. **Your price:** each service shows **Charge** and **You earn** (German cockroach is per visit, with the 2-visit total). Several services also show a job total.
+   - **Customer wants a lower price?** Opens a slider for that service. The discount comes out of your commission, down to the PESTABLE base ($0 commission).
+   - **Send quote:** Copy, Text or WhatsApp, at the prices set.
 
-The result shows **Charge customer** next to **You earn** at the standard price.
-
-**Customer wants a lower price?** Drag the slider, or tap ▼ Lower / ▲ Higher (in $5 steps). The discount comes out of the subcontractor's commission, and the colour bar shows how much commission is left. The price can't go below the PESTABLE base, where they earn $0. **Back to standard** resets it. **Send quote** (Copy, Text or WhatsApp) uses whatever price is set.
-
-**📋 Price list** shows every service at the standard price, with commission and the lowest possible price.
+**📋 Price list** is grouped by Units, Houses and Fleas.
 
 ## Visits
-- **1 visit:** end of lease flea, general pest (unit, single-storey, double-storey).
+- **1 visit:** end of lease flea (no active fleas), general pest.
 - **German cockroach:** priced per visit, 2 visits required.
-- **2 visits, PESTABLE quotes:** fleas in a lived-in home, bed bugs, mites, book mites, bird lice (biting pests).
+- **2 visits, PESTABLE quotes:** active flea infestation, bed bugs, mites, book mites, bird lice.
 - **PESTABLE quotes:** rats and mice.
 
 ## Prices (PESTABLE partner price list, Nov 2026)

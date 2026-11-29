@@ -105,6 +105,41 @@
   .ends small{color:var(--muted);font-weight:400}
   .nudge{display:grid;grid-template-columns:1fr 1fr 2fr;gap:8px;margin-top:10px}
   .nudge button{border:2px solid var(--line);background:var(--chip);border-radius:12px;padding:11px 6px;font-weight:800;font-size:14px}
+  .tile.pick{padding-left:12px}
+  .tile.sel{border-color:var(--navy);background:var(--earn-soft);box-shadow:0 0 0 2px var(--lime)}
+  .tile .ck{position:absolute;left:8px;top:8px;width:20px;height:20px;border-radius:6px;border:2px solid var(--line);background:var(--card);
+            display:grid;place-items:center;font-size:12px;font-weight:800;color:var(--lime)}
+  .tile.sel .ck{background:var(--navy);border-color:var(--navy)}
+  .tile small.q{color:var(--blue);font-weight:600}
+  .badge.g{background:var(--navy);color:var(--lime)}
+  .fleas{display:grid;gap:10px}
+  .sec{font-size:15px;margin:20px 0 10px}
+  .hintp{color:var(--muted);font-size:13px;margin:-6px 0 12px}
+  .propchip{display:inline-flex;align-items:center;gap:8px;background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:6px 6px 6px 12px;font-weight:600;font-size:14px;margin-top:14px}
+  .propchip button{border:0;background:var(--navy);color:#fff;border-radius:999px;padding:4px 10px;font-size:12px}
+  .btn.go{width:100%;margin-top:18px;font-size:17px}
+  .btn.go:disabled{opacity:.45}
+  .line{border:2px solid var(--line);border-radius:20px;padding:14px;margin-top:12px}
+  .line.zero{border-color:var(--red)}
+  .lh{display:flex;gap:10px;align-items:center}
+  .lh .ic{width:40px;height:44px;font-size:20px;display:grid;place-items:center;background:var(--navy);clip-path:polygon(50% 0,100% 15%,100% 60%,50% 100%,0 60%,0 15%);flex:none}
+  .lh h3{margin:0;font-size:17px;line-height:1.2}
+  .lh p{margin:3px 0 0;font-size:12.5px;color:var(--muted)}
+  .chip.ok{background:var(--earn-soft);color:var(--earn)}
+  .why{font-size:13px;margin:10px 0 0;color:var(--red);font-weight:600}
+  @media (prefers-color-scheme: dark){.why{color:#ffb38a}}
+  details.drop{margin-top:10px}
+  details summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}
+  details summary::-webkit-details-marker{display:none}
+  details.drop summary b::before{content:"▸ ";color:var(--muted)} details.drop[open] summary b::before{content:"▾ "}
+  details.drop summary span{white-space:nowrap;background:var(--red-soft);color:var(--red);font-weight:800;font-size:13px;padding:3px 9px;border-radius:999px}
+  details.drop summary span:empty{display:none}
+  details.incl{margin-top:10px;font-size:13px;color:var(--muted)}
+  details.incl summary{justify-content:flex-start}
+  details.incl summary::before{content:"▸ "} details.incl[open] summary::before{content:"▾ "}
+  .sum{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;background:var(--navy);color:#fff;border-radius:18px;padding:12px 14px}
+  .sum small{display:block;font-size:10.5px;letter-spacing:1px;font-weight:600;text-transform:uppercase;opacity:.75}
+  .sum b{font-size:24px} .sum .e b{color:var(--lime)}
   .alert{border-radius:16px;padding:12px 14px;margin:12px 0 0;font-size:14px;display:flex;gap:10px;align-items:flex-start;line-height:1.4}
   .alert.red{background:var(--red-soft);border-left:5px solid var(--red)}
   .alert.amber{background:var(--amber-soft);border-left:5px solid var(--amber)}
@@ -159,7 +194,7 @@
 <main>
   <div id="pageQuote">
     <h1>What to charge. <em>What you earn.</em></h1>
-    <p class="lead">Two taps. Prices straight from the PESTABLE partner price list.</p>
+    <p class="lead">Pick the property, tick the job, see your price. Straight from the PESTABLE partner price list.</p>
     <div class="card">
       <div class="top"><div class="tag" id="tag">STEP 1</div><div class="prog"><div id="prog"></div></div></div>
       <div id="view"></div>
@@ -194,202 +229,251 @@
    std.earn = your commission at the standard price.
    If you drop the price, the discount comes out of your commission.
    You can't go below the PESTABLE base.
-   All figures are PER TREATMENT.
+   All figures are PER VISIT.
    ========================================================== */
 const PHONE = '1300 197 368';
 const VACATE = 'Vacate for 2 hours after treatment, subject to product label instructions.';
 const GP_VAC = 'Not during carpet cleaning. ' + VACATE;
 const GP_INC = ['Internal and external treatment','Roof cavity treatment with safe access','Free roof rodent activity inspection','Rodent control quoted separately'];
+const STEP = 5; // drop the price in $5 steps
 
 const SERVICES = {
-  eolFlea: {name:'End of lease flea treatment', base:150, std:{charge:202.50, earn:52.50}, visits:1,
+  eolFlea: {name:'End of lease flea – preventative', base:150, std:{charge:202.50, earn:52.50}, visits:1,
             vac:'Can be done before or after carpet cleaning.', inc:['Visual assessment for flea activity','Preventative treatment','Treatment completion certificate']},
   unit:    {name:'General pest – unit', base:150, std:{charge:202.50, earn:52.50}, visits:1, vac:GP_VAC, inc:GP_INC},
   single:  {name:'General pest – single-storey house', base:250, std:{charge:337.50, earn:87.50}, visits:1, vac:GP_VAC, inc:GP_INC},
   double:  {name:'General pest – double-storey house', base:300, std:{charge:405.00, earn:105.00}, visits:1, vac:GP_VAC, inc:GP_INC},
-  german:  {name:'German cockroach treatment', base:150, std:{charge:202.50, earn:52.50}, visits:2,
-            vac:VACATE, inc:['Inspection','Baiting','Spraying']}
+  german:  {name:'German cockroach treatment', base:150, std:{charge:202.50, earn:52.50}, visits:2, vac:VACATE, inc:['Inspection','Baiting','Spraying']}
 };
 
-// What the subcontractor taps first.
-const PESTS = [
-  {k:'eolFlea', name:'Fleas – end of lease', icon:'🔑', svc:'eolFlea'},
-  {k:'flea',    name:'Fleas – lived-in home', icon:'🐾', visits:2, quote:'Biting pest. Treatment scope by quotation.'},
-  {k:'general', name:'General pests', note:'Spiders, ants, roaches', icon:'🕷️', property:true},
-  {k:'german',  name:'German cockroaches', icon:'🪳', svc:'german'},
-  {k:'bedbugs', name:'Bed bugs', icon:'🛏️', visits:2, quote:'Biting pest. Assessment and treatment scope by quotation.'},
-  {k:'mites',   name:'Mites', icon:'🔬', visits:2, quote:'Biting pest. Assessment and treatment scope by quotation.'},
-  {k:'bookmites',name:'Book mites', icon:'📚', visits:2, quote:'Biting pest. Assessment and treatment scope by quotation.'},
-  {k:'birdlice',name:'Bird lice', icon:'🐦', visits:2, quote:'Biting pest. Assessment and treatment scope by quotation.'},
-  {k:'rodents', name:'Rats and mice', icon:'🐀', quote:'Control options and treatment scope by quotation.'},
-  {k:'unsure',  name:'Not sure', icon:'❓', quote:'Call PESTABLE and describe what the customer is seeing.'}
-];
+// Step 1: property. `preset` = what's ticked automatically.
 const PROPERTY = [
-  {k:'unit', name:'Unit or apartment', icon:'🏢'},
-  {k:'single', name:'House – single-storey', icon:'🏠'},
-  {k:'double', name:'House – double-storey', icon:'🏘️'}
+  {k:'unit',   name:'Unit or apartment', icon:'🏢', note:'German cockroach ticked for you', preset:['german']},
+  {k:'single', name:'House – single-storey', icon:'🏠', preset:[]},
+  {k:'double', name:'House – double-storey', icon:'🏘️', preset:[]}
 ];
+
+// Step 2: what's needed. svc = priced service; 'general' depends on the property.
+const ITEMS = {
+  german:     {name:'German cockroaches', icon:'🪳', svc:'german', sub:'Kitchen roaches · 2 visits'},
+  general:    {name:'General pests', icon:'🕷️', svc:'general', sub:'Spiders, ants, other roaches'},
+  fleaEol:    {name:'End of lease – no active fleas', icon:'🔑', svc:'eolFlea', sub:'Preventative · 1 visit · certificate', group:'flea'},
+  fleaActive: {name:'Active flea infestation', icon:'🐾', visits:2, sub:'Fleas or bites seen now · 2 visits', group:'flea',
+               quote:'Active infestation in the home. Treatment scope by quotation.'},
+  bedbugs:    {name:'Bed bugs', icon:'🛏️', visits:2, quote:'Biting pest. Assessment and treatment scope by quotation.'},
+  mites:      {name:'Mites', icon:'🔬', visits:2, quote:'Biting pest. Assessment and treatment scope by quotation.'},
+  bookmites:  {name:'Book mites', icon:'📚', visits:2, quote:'Biting pest. Assessment and treatment scope by quotation.'},
+  birdlice:   {name:'Bird lice', icon:'🐦', visits:2, quote:'Biting pest. Assessment and treatment scope by quotation.'},
+  rodents:    {name:'Rats and mice', icon:'🐀', quote:'Control options and treatment scope by quotation.'}
+};
+const ORDER = { // tile order per property: most likely first
+  unit:   ['german','general'],
+  single: ['general','german'],
+  double: ['general','german']
+};
+const QUOTE_ITEMS = ['bedbugs','mites','bookmites','birdlice','rodents'];
 
 /* ===== Helpers ===== */
-const money = n => '$' + (Math.round(n*100)/100).toLocaleString('en-AU',{minimumFractionDigits: n%1 ? 2 : 0, maximumFractionDigits:2});
 const money2 = n => '$' + n.toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
+const r2 = n => Math.round(n*100)/100;
 const $ = id => document.getElementById(id);
-let state = {step:1, pest:null, svc:null, price:null};
-const STEP = 5; // drop the price in $5 steps
+let state = {step:1, prop:null, picks:[], prices:{}};
 
-function setProgress(pct, label){ $('prog').style.width = pct+'%'; $('tag').textContent = label; }
-// Price points from the standard price down to the PESTABLE base, in $5 steps.
+function svcKey(k){ const it = ITEMS[k]; return it.svc === 'general' ? state.prop : it.svc; }
+function svcOf(k){ const sk = ITEMS[k].svc ? svcKey(k) : null; return sk ? SERVICES[sk] : null; }
+function visitsOf(k){ const s = svcOf(k); return s ? s.visits : (ITEMS[k].visits || 1); }
 function pricePoints(s){
   const pts = [s.std.charge];
-  let v = Math.floor((s.std.charge - 0.001) / STEP) * STEP;
-  for (; v > s.base; v -= STEP) pts.push(v);
+  for (let v = Math.floor((s.std.charge - 0.001) / STEP) * STEP; v > s.base; v -= STEP) pts.push(v);
   pts.push(s.base);
-  return pts.reverse(); // low → high for the slider
+  return pts.reverse();
 }
-const curPrice = () => state.price ?? SERVICES[state.svc].std.charge;
-const curEarn = () => Math.round((curPrice() - SERVICES[state.svc].base)*100)/100;
+const priceOf = k => state.prices[k] ?? svcOf(k).std.charge;
+const earnOf = k => r2(priceOf(k) - svcOf(k).base);
+function setProgress(pct, label){ $('prog').style.width = pct+'%'; $('tag').textContent = label; }
+function scrollCard(){ const c = document.querySelector('.card'); window.scrollTo({top: c.offsetTop - 110, behavior:'smooth'}); }
 
-/* ===== Quick price ===== */
+/* ===== Steps ===== */
 function render(){
-  if (state.step === 1) stepPest();
-  else if (state.step === 2) stepProperty();
+  if (state.step === 1) stepProperty();
+  else if (state.step === 2) stepNeeds();
   else stepResult();
   updateFoot();
 }
-function stepPest(){
-  setProgress(33,'STEP 1 · PEST');
-  $('view').innerHTML = `<div class="step"><h2>What are you dealing with?</h2><div class="grid">
-    ${PESTS.map(p => {
-      const visits = p.svc ? SERVICES[p.svc].visits : (p.visits||1);
-      const badge = visits > 1 ? '<span class="badge">2 VISITS</span>' : (p.quote ? '<span class="badge q">QUOTE</span>' : '');
-      const sub = p.svc ? `<small class="p">From ${money2(SERVICES[p.svc].std.charge)}${visits>1?' a visit':''}</small>`
-                : p.property ? `<small class="p">From ${money2(SERVICES.unit.std.charge)}</small>`
-                : `<small>${p.note || 'PESTABLE quotes'}</small>`;
-      return `<button class="tile" data-k="${p.k}">${badge}<span class="ic">${p.icon}</span><span><b>${p.name}</b>${sub}</span></button>`;
-    }).join('')}</div></div>`;
+function stepProperty(){
+  setProgress(33,'STEP 1 · PROPERTY');
+  $('view').innerHTML = `<div class="step"><h2>What type of property?</h2><div class="grid">
+    ${PROPERTY.map(p => `<button class="tile ${p.k==='unit'?'wide':''}" data-k="${p.k}"><span class="ic">${p.icon}</span>
+      <span><b>${p.name}</b><small class="p">${p.note || 'General pest ' + money2(SERVICES[p.k].std.charge)}</small></span></button>`).join('')}
+    </div></div>`;
   $('view').querySelectorAll('.tile').forEach(b => b.onclick = () => {
-    const p = PESTS.find(x => x.k === b.dataset.k);
-    state.pest = p; state.price = null;
-    if (p.property){ state.step = 2; }
-    else { state.svc = p.svc || null; state.step = 3; }
-    render(); scrollCard();
+    const p = PROPERTY.find(x => x.k === b.dataset.k);
+    state.prop = p.k; state.picks = [...p.preset]; state.prices = {}; state.step = 2; render(); scrollCard();
   });
 }
-function stepProperty(){
-  setProgress(66,'STEP 2 · PROPERTY');
-  $('view').innerHTML = `<div class="step"><h2>What type of property?</h2><div class="grid">
-    ${PROPERTY.map(p => `<button class="tile ${p.k==='double'?'wide':''}" data-k="${p.k}"><span class="ic">${p.icon}</span>
-      <span><b>${p.name}</b><small class="p">${money2(SERVICES[p.k].std.charge)} · you earn ${money2(SERVICES[p.k].std.earn)}</small></span></button>`).join('')}
-    </div><button class="back" id="back">← Back</button></div>`;
-  $('view').querySelectorAll('.tile').forEach(b => b.onclick = () => { state.svc = b.dataset.k; state.price = null; state.step = 3; render(); scrollCard(); });
-  $('back').onclick = () => { state.step = 1; render(); };
+function tile(k, extra=''){
+  const it = ITEMS[k], on = state.picks.includes(k), s = it.svc ? (it.svc==='general' ? SERVICES[state.prop] : SERVICES[it.svc]) : null;
+  const v = s ? s.visits : (it.visits||1);
+  const badge = (state.prop==='unit' && k==='german') ? '<span class="badge g">MOST COMMON IN UNITS</span>'
+              : v > 1 ? '<span class="badge">2 VISITS</span>' : '';
+  const price = s ? `<small class="p">${money2(s.std.charge)}${v>1?' a visit':''}</small>` : '<small class="q">PESTABLE quotes</small>';
+  return `<button class="tile pick ${on?'sel':''} ${extra}" data-k="${k}" aria-pressed="${on}">${badge}
+    <span class="ck">${on?'✓':''}</span><span class="ic">${it.icon}</span>
+    <span><b>${it.name}</b><small>${it.sub || ''}</small>${price}</span></button>`;
 }
-function priceBlock(s){
-  const pv = s.visits > 1, per = pv ? ' per visit' : '';
-  const pts = pricePoints(s), idx = pts.indexOf(curPrice());
-  return `<div class="opt sel">
-    <div class="ttl">⭐ Standard price${pv?' <span class="hint" style="display:inline;margin:0">· per visit</span>':''}</div>
-    <div class="two">
-      <div class="box"><small>Charge${per}</small><b id="rCharge"></b><em id="rChargeT"></em></div>
-      <div class="box e"><small>You earn${per}</small><b id="rEarn"></b><em id="rEarnT"></em></div>
+function stepNeeds(){
+  setProgress(66,'STEP 2 · WHAT\'S NEEDED');
+  const prop = PROPERTY.find(p => p.k === state.prop);
+  $('view').innerHTML = `<div class="step">
+    <div class="propchip">${prop.icon} ${prop.name} <button id="chg">Change</button></div>
+    <h2>What does the job need?</h2><p class="hintp">Tick everything that applies.</p>
+    <div class="grid">${ORDER[state.prop].map(k => tile(k)).join('')}</div>
+
+    <h3 class="sec">🐾 Fleas: which situation?</h3>
+    <div class="fleas">
+      ${tile('fleaEol','wide')}
+      ${tile('fleaActive','wide')}
     </div>
-    <div class="how">PESTABLE base ${money2(s.base)} + 35% = ${money2(s.std.charge)}${per}. You earn the difference.</div>
-  </div>
-  <div class="drop">
-    <div class="dh"><b>Customer wants a lower price?</b><span id="rOff"></span></div>
-    <p>Slide left to drop the price${per}. The discount comes out of your commission. You can't go below the PESTABLE base of ${money2(s.base)}.</p>
-    <div class="meter"><div id="rMeter"></div></div>
-    <input type="range" id="rSlide" min="0" max="${pts.length-1}" step="1" value="${idx<0?pts.length-1:idx}" aria-label="Price">
-    <div class="ends"><span>Base ${money2(s.base)}<br><small>you earn $0</small></span><span style="text-align:right">Standard ${money2(s.std.charge)}<br><small>you earn ${money2(s.std.earn)}</small></span></div>
-    <div class="nudge"><button id="rDown">▼ Lower</button><button id="rUp">▲ Higher</button><button id="rReset">Back to standard</button></div>
+
+    <h3 class="sec">📞 Other pests · PESTABLE quotes</h3>
+    <div class="grid">${QUOTE_ITEMS.map(k => tile(k)).join('')}</div>
+
+    <button class="btn l go" id="next" ${state.picks.length?'':'disabled'}>${state.picks.length ? `See price (${state.picks.length}) →` : 'Tick at least one'}</button>
+    <button class="back" id="back">← Back</button></div>`;
+  $('view').querySelectorAll('.pick').forEach(b => b.onclick = () => {
+    const k = b.dataset.k, it = ITEMS[k];
+    if (state.picks.includes(k)) state.picks = state.picks.filter(x => x !== k);
+    else {
+      if (it.group) state.picks = state.picks.filter(x => ITEMS[x].group !== it.group); // one flea option only
+      state.picks.push(k);
+    }
+    const y = window.scrollY; stepNeeds(); window.scrollTo(0, y); updateFoot();
+  });
+  $('next').onclick = () => { if (state.picks.length){ state.step = 3; render(); scrollCard(); } };
+  $('back').onclick = $('chg').onclick = () => { state.step = 1; render(); };
+}
+function twoVisitWhy(k){
+  if (k === 'german') return 'German cockroaches breed fast and the eggs survive the first visit.';
+  return 'Biting pest. The eggs survive the first visit, so a second treatment breaks the life cycle.';
+}
+function lineHtml(k){
+  const it = ITEMS[k], s = svcOf(k), v = visitsOf(k);
+  if (!s) return `<div class="line">
+      <div class="lh"><span class="ic">${it.icon}</span><div><h3>${it.name}</h3><p>${v>1?'<span class="chip">2 visits required</span> ':''}Not on the partner price list</p></div></div>
+      <div class="alert blue"><span>📞</span><span><b>Call PESTABLE for a quote</b>${it.quote} Ring ${PHONE}.</span></div>
+      ${v>1?`<p class="why">⚠️ ${twoVisitWhy(k)} Tell the customer before you book.</p>`:''}
+    </div>`;
+  const pv = v > 1, per = pv ? ' per visit' : '', pts = pricePoints(s);
+  return `<div class="line" data-line="${k}">
+    <div class="lh"><span class="ic">${it.icon}</span><div><h3>${s.name}</h3>
+      <p>${pv?'<span class="chip">2 visits required</span> Priced per visit':(k==='fleaEol'?'<span class="chip ok">1 visit</span> No active fleas, preventative only':'<span class="chip ok">1 visit</span>')}</p></div></div>
+    <div class="two">
+      <div class="box"><small>Charge${per}</small><b data-o="charge"></b><em data-o="chargeT"></em></div>
+      <div class="box e"><small>You earn${per}</small><b data-o="earn"></b><em data-o="earnT"></em></div>
+    </div>
+    ${pv?`<p class="why">⚠️ ${twoVisitWhy(k)} Tell the customer before you book.</p>`:''}
+    <details class="drop"><summary><b>Customer wants a lower price?</b><span data-o="off"></span></summary>
+      <p>Slide left to drop the price${per}. The discount comes out of your commission. Lowest is the PESTABLE base of ${money2(s.base)}, where you earn $0.</p>
+      <div class="meter"><div data-o="meter"></div></div>
+      <input type="range" data-o="slide" min="0" max="${pts.length-1}" step="1" aria-label="Price for ${s.name}">
+      <div class="ends"><span>Base ${money2(s.base)}<br><small>you earn $0</small></span><span style="text-align:right">Standard ${money2(s.std.charge)}<br><small>you earn ${money2(s.std.earn)}</small></span></div>
+      <div class="nudge"><button data-o="down">▼ Lower</button><button data-o="up">▲ Higher</button><button data-o="reset">Standard</button></div>
+    </details>
+    <details class="incl"><summary>What's included · vacancy</summary>
+      <ul class="inc">${s.inc.map(x=>`<li>${x}</li>`).join('')}</ul>
+      <div class="alert amber"><span>⏱️</span><span><b>Vacancy</b>${s.vac}</span></div>
+    </details>
   </div>`;
-}
-function updatePrice(){
-  const s = SERVICES[state.svc], v = s.visits, price = curPrice(), earn = curEarn(), off = Math.round((s.std.charge-price)*100)/100;
-  const set = (id, t) => { const e = $(id); if (e) e.textContent = t; };
-  set('rCharge', money2(price)); set('rEarn', money2(earn));
-  set('rChargeT', v>1 ? `2 visits = ${money2(price*v)}` : (off ? `Standard ${money2(s.std.charge)}` : 'Standard price'));
-  set('rEarnT', v>1 ? `2 visits = ${money2(earn*v)}` : (off ? `${money2(off)} less than standard` : 'Full commission'));
-  set('rOff', off ? `−${money2(off)} off` : '');
-  const m = $('rMeter'); if (m){ const pct = s.std.earn ? earn/s.std.earn*100 : 0; m.style.width = pct+'%'; m.className = pct < 34 ? 'lo' : pct < 67 ? 'mid' : ''; }
-  const sl = $('rSlide'); if (sl){ const pts = pricePoints(s); sl.value = pts.indexOf(price) < 0 ? pts.length-1 : pts.indexOf(price); }
-  const w = $('rWarn'); if (w) w.hidden = earn > 0;
-  $('fCharge').textContent = money2(price); $('fEarn').textContent = money2(earn);
-  const msg = quoteText();
-  if ($('sms')) $('sms').href = 'sms:?&body=' + encodeURIComponent(msg);
-  if ($('wa')) $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
-}
-function bindPrice(){
-  const s = SERVICES[state.svc], pts = pricePoints(s);
-  const go = i => { i = Math.max(0, Math.min(pts.length-1, i)); state.price = pts[i]; updatePrice(); };
-  const idx = () => { const i = pts.indexOf(curPrice()); return i < 0 ? pts.length-1 : i; };
-  $('rSlide').oninput = e => go(+e.target.value);
-  $('rDown').onclick = () => go(idx()-1);
-  $('rUp').onclick = () => go(idx()+1);
-  $('rReset').onclick = () => { state.price = null; updatePrice(); };
 }
 function stepResult(){
   setProgress(100,'YOUR PRICE');
-  const p = state.pest;
-  let html = '';
-  if (!state.svc){
-    const two = (p.visits||1) > 1;
-    html = `<div class="svc"><span class="ic">${p.icon}</span><div><h2>${p.name}</h2><p>Not on the partner price list</p></div></div>
-      <div class="alert blue"><span>📞</span><span><b>Call PESTABLE for a quote</b>${p.quote} Ring ${PHONE} and PESTABLE will price the job.</span></div>
-      ${two ? twoVisitAlert(p) : ''}
-      <div class="btns"><a class="btn l" href="tel:1300197368">Call PESTABLE</a><button class="btn o" id="again">New price</button></div>`;
-  } else {
-    const s = SERVICES[state.svc];
-    html = `<div class="svc"><span class="ic">${p.icon}</span><div><h2>${s.name}</h2>
-        <p>${s.visits>1 ? 'Priced per visit · 2 visits required' : '1 visit'}</p></div></div>
-      ${s.visits>1 ? twoVisitAlert(p) : (state.svc==='eolFlea' ? `<div class="alert green"><span>✅</span><span><b>One visit only</b>End of lease flea is a single preventative treatment for an empty property.</span></div>` : '')}
-      ${priceBlock(s)}
-      <div class="alert red" id="rWarn" hidden><span>⚠️</span><span><b>You earn nothing at this price</b>This is the PESTABLE base. It's the lowest price you can offer.</span></div>
-      <div class="alert amber"><span>⏱️</span><span><b>Vacancy</b>${s.vac}</span></div>
-      <ul class="inc">${s.inc.map(x=>`<li>${x}</li>`).join('')}</ul>
-      <div class="btns">
-        <button class="btn n" id="copy">Copy quote</button><a class="btn l" id="sms" href="#">Text customer</a>
-        <a class="btn o" id="wa" href="#">WhatsApp</a><button class="btn o" id="again">New price</button>
-      </div>`;
-  }
-  $('view').innerHTML = `<div class="step">${html}<button class="back" id="back">← Back</button></div>`;
-  $('again').onclick = () => { state = {step:1, pest:null, svc:null, price:null}; render(); window.scrollTo({top:0,behavior:'smooth'}); };
-  $('back').onclick = () => { state.step = p.property ? 2 : 1; render(); };
-  if (state.svc){
-    $('copy').onclick = copyQuote;
-    bindPrice(); updatePrice();
-  }
+  const prop = PROPERTY.find(p => p.k === state.prop);
+  const priced = state.picks.filter(k => svcOf(k)), quoted = state.picks.filter(k => !svcOf(k));
+  $('view').innerHTML = `<div class="step">
+    <div class="propchip">${prop.icon} ${prop.name} <button id="chg">Change</button></div>
+    ${priced.length > 1 ? `<div class="sum"><div><small>Job total · all visits</small><b id="sCharge"></b></div><div class="e"><small>You earn · all visits</small><b id="sEarn"></b></div></div>` : ''}
+    ${[...priced, ...quoted].map(lineHtml).join('')}
+    ${priced.length ? `<div class="btns">
+      <button class="btn n" id="copy">Copy quote</button><a class="btn l" id="sms" href="#">Text customer</a>
+      <a class="btn o" id="wa" href="#">WhatsApp</a><button class="btn o" id="again">New job</button></div>`
+    : `<div class="btns"><a class="btn l" href="tel:1300197368">Call PESTABLE</a><button class="btn o" id="again">New job</button></div>`}
+    <button class="back" id="back">← Back</button></div>`;
+  $('view').querySelectorAll('[data-line]').forEach(el => {
+    const k = el.dataset.line, s = svcOf(k), pts = pricePoints(s);
+    const idx = () => { const i = pts.indexOf(priceOf(k)); return i < 0 ? pts.length-1 : i; };
+    const go = i => { state.prices[k] = pts[Math.max(0, Math.min(pts.length-1, i))]; updateLines(); };
+    el.querySelector('[data-o=slide]').oninput = e => go(+e.target.value);
+    el.querySelector('[data-o=down]').onclick = () => go(idx()-1);
+    el.querySelector('[data-o=up]').onclick = () => go(idx()+1);
+    el.querySelector('[data-o=reset]').onclick = () => { delete state.prices[k]; updateLines(); };
+  });
+  $('again').onclick = () => { state = {step:1, prop:null, picks:[], prices:{}}; render(); window.scrollTo({top:0,behavior:'smooth'}); };
+  $('back').onclick = () => { state.step = 2; render(); };
+  $('chg').onclick = () => { state.step = 1; render(); };
+  if ($('copy')) $('copy').onclick = copyQuote;
+  updateLines();
 }
-function twoVisitAlert(p){
-  const why = p.k === 'german'
-    ? 'German cockroaches breed fast and the eggs survive the first visit.'
-    : `${p.name.replace(/ –.*/,'')} are a biting pest. The eggs survive the first visit, so a second treatment breaks the life cycle.`;
-  return `<div class="alert red"><span>⚠️</span><span><b>Two treatments required</b>${why} Tell the customer before you book.</span></div>`;
+function totals(){
+  let charge = 0, earn = 0;
+  state.picks.filter(k => svcOf(k)).forEach(k => { const v = visitsOf(k); charge += priceOf(k)*v; earn += earnOf(k)*v; });
+  return {charge: r2(charge), earn: r2(earn)};
+}
+function updateLines(){
+  document.querySelectorAll('[data-line]').forEach(el => {
+    const k = el.dataset.line, s = svcOf(k), v = visitsOf(k), price = priceOf(k), earn = earnOf(k), off = r2(s.std.charge - price);
+    const o = n => el.querySelector(`[data-o=${n}]`);
+    o('charge').textContent = money2(price); o('earn').textContent = money2(earn);
+    o('chargeT').textContent = v>1 ? `2 visits = ${money2(price*v)}` : (off ? `Standard ${money2(s.std.charge)}` : 'Standard price');
+    o('earnT').textContent = v>1 ? `2 visits = ${money2(earn*v)}` : (off ? `${money2(off)} less than standard` : 'Full commission');
+    o('off').textContent = off ? `−${money2(off)}` : '';
+    const pct = s.std.earn ? earn/s.std.earn*100 : 0, m = o('meter');
+    m.style.width = pct+'%'; m.className = pct < 34 ? 'lo' : pct < 67 ? 'mid' : '';
+    const pts = pricePoints(s), i = pts.indexOf(price); o('slide').value = i < 0 ? pts.length-1 : i;
+    el.classList.toggle('zero', earn <= 0);
+  });
+  const T = totals();
+  if ($('sCharge')){ $('sCharge').textContent = money2(T.charge); $('sEarn').textContent = money2(T.earn); }
+  const msg = quoteText();
+  if ($('sms')) $('sms').href = 'sms:?&body=' + encodeURIComponent(msg);
+  if ($('wa')) $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
+  updateFoot();
 }
 function quoteText(){
-  const s = SERVICES[state.svc], t = {charge: curPrice()};
-  const lines = [`Pest control quote – PESTABLE`, '', s.name,
-    s.visits>1 ? `${money2(t.charge)} per visit. Two visits are required (${money2(t.charge*2)} for both visits).` : `Price: ${money2(t.charge)}`,
-    '', 'Includes: ' + s.inc.join(', ') + '.', s.vac, '', `Questions? Call ${PHONE}.`];
-  return lines.join('\n');
+  const prop = PROPERTY.find(p => p.k === state.prop);
+  const out = ['Pest control quote – PESTABLE', prop ? prop.name : ''];
+  state.picks.forEach(k => {
+    const it = ITEMS[k], s = svcOf(k), v = visitsOf(k);
+    if (!s){ out.push('', `${it.name}: priced on inspection by PESTABLE.${v>1?' Two treatments are required.':''}`); return; }
+    out.push('', s.name, v>1 ? `${money2(priceOf(k))} per visit. Two visits are required (${money2(priceOf(k)*v)} for both visits).` : `Price: ${money2(priceOf(k))}`,
+      'Includes: ' + s.inc.join(', ') + '.', s.vac);
+  });
+  const T = totals(), multi = state.picks.filter(k => svcOf(k)).length > 1;
+  if (multi) out.push('', `Total: ${money2(T.charge)} (AUD, all visits)`);
+  out.push('', `Questions? Call ${PHONE}.`);
+  return out.join('\n');
 }
 function copyQuote(){ const m = quoteText(); (navigator.clipboard ? navigator.clipboard.writeText(m) : Promise.reject()).then(()=>toast('Quote copied ✓'), ()=>toast('Could not copy')); }
 function updateFoot(){
-  const on = state.step === 3 && state.svc && !$('pageQuote').hidden;
+  const priced = state.prop ? state.picks.filter(k => svcOf(k)) : [];
+  const on = state.step >= 2 && priced.length && !$('pageQuote').hidden;
   $('foot').classList.toggle('on', !!on);
   if (!on) return;
-  const s = SERVICES[state.svc];
-  const pv = s.visits > 1;
-  $('fCl').textContent = pv ? 'Charge per visit' : 'Charge customer';
-  $('fEl').textContent = pv ? 'You earn per visit' : 'You earn';
-  $('fCharge').textContent = money2(curPrice());
-  $('fEarn').textContent = money2(curEarn());
+  const T = totals(), oneGerman = priced.length === 1 && visitsOf(priced[0]) > 1;
+  if (oneGerman){ // single per-visit service: show per visit
+    $('fCl').textContent = 'Charge per visit'; $('fEl').textContent = 'You earn per visit';
+    $('fCharge').textContent = money2(priceOf(priced[0])); $('fEarn').textContent = money2(earnOf(priced[0]));
+  } else {
+    const multiVisit = priced.some(k => visitsOf(k) > 1);
+    $('fCl').textContent = multiVisit ? 'Job total' : 'Charge customer'; $('fEl').textContent = 'You earn';
+    $('fCharge').textContent = money2(T.charge); $('fEarn').textContent = money2(T.earn);
+  }
+  $('fSend').textContent = state.step === 3 ? 'Send quote' : 'See price →';
 }
 $('fSend').onclick = () => {
+  if (state.step !== 3){ state.step = 3; render(); scrollCard(); return; }
   const msg = quoteText();
   if (navigator.share) navigator.share({text: msg}).catch(()=>{}); else copyQuote();
 };
-function scrollCard(){ const c = document.querySelector('.card'); window.scrollTo({top: c.offsetTop - 110, behavior:'smooth'}); }
 let tt; function toast(t){ const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(()=>e.classList.remove('on'),1800); }
 
 /* ===== Price list tab ===== */
@@ -413,14 +497,18 @@ function renderList(){
         <div class="eq"><span>Lowest: $150 (the base)</span><span>earn <b>$0</b></span></div>
       </div>
     </div>
-    ${card('🔑', SERVICES.eolFlea, '· before or after carpet cleaning')}
+    <h3 class="sec">🏢 Units</h3>
+    ${card('🪳', SERVICES.german, '· most common in units')}
     ${card('🏢', SERVICES.unit)}
+    <h3 class="sec">🏠 Houses</h3>
     ${card('🏠', SERVICES.single)}
     ${card('🏘️', SERVICES.double)}
-    ${card('🪳', SERVICES.german)}
+    <h3 class="sec">🐾 Fleas</h3>
+    ${card('🔑', SERVICES.eolFlea, '· no active fleas · before or after carpet cleaning')}
+    <div class="pl"><h3>🐾 Active flea infestation</h3><p class="meta"><span class="chip">2 visits required</span> Fleas or bites seen now. PESTABLE quotes.</p></div>
     <div class="pl"><h3>📞 Call PESTABLE for a quote</h3>
       <table>
-        <tr><td>🐾 Fleas – lived-in home</td><td><span class="chip">2 visits</span></td></tr>
+        <tr><td>🐾 Active flea infestation</td><td><span class="chip">2 visits</span></td></tr>
         <tr><td>🛏️ Bed bugs</td><td><span class="chip">2 visits</span></td></tr>
         <tr><td>🔬 Mites</td><td><span class="chip">2 visits</span></td></tr>
         <tr><td>📚 Book mites</td><td><span class="chip">2 visits</span></td></tr>
