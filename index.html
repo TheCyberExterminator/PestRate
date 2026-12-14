@@ -125,6 +125,7 @@
   .lh .ic{width:40px;height:44px;font-size:20px;display:grid;place-items:center;background:var(--navy);clip-path:polygon(50% 0,100% 15%,100% 60%,50% 100%,0 60%,0 15%);flex:none}
   .lh h3{margin:0;font-size:17px;line-height:1.2}
   .lh p{margin:3px 0 0;font-size:12.5px;color:var(--muted)}
+  .basel{margin:8px 0 0;font-size:13px;color:var(--muted)} .basel b{color:var(--ink)}
   .chip.ok{background:var(--earn-soft);color:var(--earn)}
   .why{font-size:13px;margin:10px 0 0;color:var(--red);font-weight:600}
   @media (prefers-color-scheme: dark){.why{color:#ffb38a}}
@@ -454,6 +455,7 @@ function lineHtml(k){
       <div class="box"><small>Charge${per}</small><b data-o="charge"></b><em data-o="chargeT"></em></div>
       <div class="box e"><small>You earn${per}</small><b data-o="earn"></b><em data-o="earnT"></em></div>
     </div>
+    <p class="basel" data-o="basel"></p>
     ${pv?`<p class="why">⚠️ ${twoVisitWhy(k)} Tell the customer before you book.</p>`:''}
     <details class="drop"><summary><b>Customer wants a lower price?</b><span data-o="off"></span></summary>
       <p>Slide left to drop the price${per}. The discount comes out of your commission. Lowest is the PESTABLE base of ${money2(s.base)}, where you earn $0.</p>
@@ -510,6 +512,8 @@ function updateLines(){
     o('chargeT').textContent = v>1 ? `2 visits = ${money2(price*v)}` : (off ? `Standard ${money2(s.std.charge)}` : 'Standard price');
     o('earnT').textContent = v>1 ? `2 visits = ${money2(earn*v)}` : (off ? `${money2(off)} less than standard` : 'Full commission');
     o('off').textContent = off ? `−${money2(off)}` : '';
+    const listBase = SERVICES[svcKey(k)].base, bump = r2(s.base - listBase);
+    o('basel').innerHTML = `PESTABLE base${v>1?' per visit':''}${state.loc ? ' for ' + esc(state.loc[0]) : ''}: <b>${money2(s.base)}</b>` + (bump ? ` <span>(list ${money2(listBase)} + ${money2(bump)} area)</span>` : '');
     const pct = s.std.earn ? earn/s.std.earn*100 : 0, m = o('meter');
     m.style.width = pct+'%'; m.className = pct < 34 ? 'lo' : pct < 67 ? 'mid' : '';
     const pts = pricePoints(s), i = pts.indexOf(price); o('slide').value = i < 0 ? pts.length-1 : i;
