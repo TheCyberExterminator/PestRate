@@ -596,7 +596,7 @@ function stepWhere(){
 }
 function renderMatches(){
   const box = $('matches'); if (!box) return;
-  const m = state.post.length >= 3 ? byPostcode(state.post).slice(0,12) : bySuburb(state.sub);
+  const m = state.post.length >= 3 ? byPostcode(state.post).slice(0,60) : bySuburb(state.sub);
   let h = '';
   if (m.length) h = `<div class="pchips">${m.map(p => `<button class="pchip" data-pl="${placeIdx(p)}">${esc(p[0])} <small>${p[1]}</small></button>`).join('')}</div>`;
   else if (state.post.length === 4) h = `<p class="hintp">No suburb with ${esc(state.post)}. Check the number.</p>`;
