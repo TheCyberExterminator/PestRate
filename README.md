@@ -20,7 +20,7 @@ A partner pricing app for PESTABLE subcontractors. It's one file (`index.html`) 
 
 ## Area pricing
 The PESTABLE base (and so the standard price) goes up with the job's area. The subbie's commission doesn't change. The area amount is worked out per visit from Potts Hill and built into the price. It's never shown as a separate line.
-Settings are at the top of the `<script>` in `index.html`: `TRAVEL`, `TIME_RATE`, `PARKING` and `TRAVEL_ROUND`. The suburb list is `places.js` (1,335 suburbs in Sydney, the Central Coast and the Illawarra, the same as pricingcal).
+It uses the same method as pricingcal: distance from Potts Hill as a straight line +30% for roads, there and back, × 14 L per 100 km × $3.00 per litre, rounded up to the next $5. Settings are `TRAVEL` and `TRAVEL_ROUND` at the top of the `<script>` in `index.html`. The suburb list is `places.js` (1,335 suburbs in Sydney, the Central Coast and the Illawarra, the same as pricingcal).
 
 ## Visits
 - **1 visit:** end of lease flea (no active fleas), general pest.
