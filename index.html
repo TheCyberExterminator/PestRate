@@ -349,7 +349,7 @@ function byPostcode(d){ return d ? PLACES.filter(p => p[1].startsWith(d)) : []; 
 function bySuburb(t, limit=8){ t = String(t||'').trim().toLowerCase(); if (t.length < 2) return [];
   const a = [], b = []; PLACES.forEach(p => { const n = p[0].toLowerCase(); if (n.startsWith(t)) a.push(p); else if (n.includes(t)) b.push(p); });
   return a.concat(b).slice(0, limit); }
-function nearest(lat, lng){ let best = null, bd = 1e9; PLACES.forEach(p => { const d = straightKm(['','',lat,lng], p); if (d < bd){ bd = d; best = p; } }); return bd < 25 ? best : null; }
+function nearest(lat, lng){ let best = null, bd = 1e9; PLACES.forEach(p => { const d = straightKm(['','',lat,lng], p); if (d < bd){ bd = d; best = p; } }); return bd < 12 ? best : null; }
 function placeIdx(p){ return PLACES.findIndex(x => x[0] === p[0] && x[1] === p[1]); }
 
 
@@ -599,8 +599,8 @@ function renderMatches(){
   const m = state.post.length >= 3 ? byPostcode(state.post).slice(0,60) : bySuburb(state.sub);
   let h = '';
   if (m.length) h = `<div class="pchips">${m.map(p => `<button class="pchip" data-pl="${placeIdx(p)}">${esc(p[0])} <small>${p[1]}</small></button>`).join('')}</div>`;
-  else if (state.post.length === 4) h = `<p class="hintp">No suburb with ${esc(state.post)}. Check the number.</p>`;
-  else if (state.sub.trim().length >= 2) h = `<p class="hintp">No match. Try fewer letters.</p>`;
+  else if (state.post.length === 4) h = `<div class="alert blue"><span>📞</span><span><b>${esc(state.post)} isn't in our Sydney area</b>Check the number. PestRate covers Greater Sydney only. For other areas, call PESTABLE on ${PHONE}.</span></div>`;
+  else if (state.sub.trim().length >= 2) h = `<p class="hintp">No match. Try fewer letters. PestRate covers Greater Sydney only.</p>`;
   else if (recent.length) h = `<p class="lbl">Recent</p><div class="pchips">${recent.map(r => { const i = placeIdx(r); return i < 0 ? '' : `<button class="pchip" data-pl="${i}">${esc(r[0])} <small>${r[1]}</small></button>`; }).join('')}</div>`;
   box.innerHTML = h;
   box.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => pickPlace(PLACES[+b.dataset.pl]));
@@ -616,7 +616,7 @@ function gpsTo(done, msg){
   toast('Finding you…');
   navigator.geolocation.getCurrentPosition(pos => {
     const n = nearest(pos.coords.latitude, pos.coords.longitude);
-    if (n){ done(n); toast(msg + n[0]); } else toast('Outside the suburb list. Type the postcode.');
+    if (n){ done(n); toast(msg + n[0]); } else toast('Outside our Sydney area. Type the postcode or call PESTABLE.');
   }, err => toast(err.code === 1 ? 'Location is off: allow it for Safari' : 'No GPS fix. Type the postcode.'), {timeout:10000, maximumAge:120000});
 }
 function locChip(){
