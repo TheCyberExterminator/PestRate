@@ -162,13 +162,6 @@
   .chiprow{display:flex;flex-wrap:wrap;gap:6px}
   .chiprow .propchip{margin-top:14px}
   .propchip.muted{color:var(--muted)}
-  .fuel{border:2px solid var(--line);border-radius:20px;padding:14px;margin-top:12px;background:var(--chip)}
-  .fuel.off .frow{opacity:.5}
-  .fuel .fh{display:flex;justify-content:space-between;align-items:center}
-  .fuel .frow{display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:6px 0;border-top:1px dashed var(--line)}
-  .fuel .frow.big{font-weight:800;font-size:16px}
-  .fuel .frow small{font-weight:400;color:var(--muted);font-size:11px}
-  .fuel p{font-size:12.5px;color:var(--muted);margin:8px 0 0;line-height:1.4}
   .switch{width:52px;height:30px;border-radius:999px;border:0;background:var(--line);position:relative;flex:none}
   .switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
   .switch.on{background:var(--green)} .switch.on::after{left:25px}
@@ -234,7 +227,7 @@
 <main>
   <div id="pageQuote">
     <h1>What to charge. <em>What you earn.</em></h1>
-    <p class="lead">Suburb, property, job: see your price and your fuel. Prices straight from the PESTABLE partner price list.</p>
+    <p class="lead">Suburb, property, job: see your price and what you earn.</p>
     <div class="card">
       <div class="top"><div class="tag" id="tag">STEP 1</div><div class="prog"><div id="prog"></div></div></div>
       <div id="view"></div>
@@ -243,7 +236,7 @@
 
   <div id="pageList" hidden>
     <h1>Price list. <em>At a glance.</em></h1>
-    <p class="lead">Charge is the standard price for the customer. Green is what you earn.</p>
+    <p class="lead">Charge is the standard price for the customer. Green is what you earn. Quick price sets the exact price for the job's area.</p>
     <div id="list"></div>
   </div>
 
@@ -257,7 +250,7 @@
 
 <div class="foot" id="foot"><div class="in">
   <div><small id="fCl">Charge customer</small><b id="fCharge">$0</b></div>
-  <div class="e"><small id="fEl">You earn</small><b id="fEarn">$0</b><em id="fFuel"></em></div>
+  <div class="e"><small id="fEl">You earn</small><b id="fEarn">$0</b></div>
   <button class="btn l" id="fSend">Send quote</button>
 </div></div>
 <div class="toast" id="toast"></div>
@@ -278,11 +271,15 @@ const GP_VAC = 'Not during carpet cleaning. ' + VACATE;
 const GP_INC = ['Internal and external treatment','Roof cavity treatment with safe access','Free roof rodent activity inspection','Rodent control quoted separately'];
 const STEP = 5; // drop the price in $5 steps
 
-/* ===== Travel & fuel (the subbie's own drive). Edit defaults here. ===== */
-const FUEL_DEFAULTS = {diesel:3.00, lp100:14, returnTrip:true, from:null}; // $/L, litres per 100 km
-const DEFAULT_FROM = ['Potts Hill','2143',-33.8854,151.0219];  // used until the subbie sets where they drive from
+/* ===== Travel (built into the price; never shown as a separate charge). Edit here. =====
+   Added per visit to the PESTABLE base AND the standard price, so the subbie's commission stays the same. */
+const TRAVEL = {perLitre:3.00, lp100:14, returnTrip:true}; // running cost: $ per litre, litres per 100 km, count the trip back
+const TIME_RATE = 30;      // $ per hour of driving (there and back)
+// Parking: extra $ per visit for postcodes where parking costs money.
+const PARKING = {'2000':20, '2007':20, '2008':20, '2009':20, '2010':20, '2011':20, '2060':20};
+const DEFAULT_FROM = ['Potts Hill','2143',-33.8854,151.0219];  // distance is measured from here
 const ROAD_FACTOR = 1.3;   // straight line + 30% for roads
-const FUEL_ROUND = 5;      // round the fuel charge up to the next $5
+const TRAVEL_ROUND = 5;    // round up to the next $5
 const CITY_KMH = 35, OPEN_KMH = 65, CITY_KM = 10; // drive-time guide
 
 const SERVICES = {
@@ -325,12 +322,11 @@ const QUOTE_ITEMS = ['bedbugs','mites','bookmites','birdlice','rodents'];
 const money2 = n => '$' + n.toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
 const r2 = n => Math.round(n*100)/100;
 const $ = id => document.getElementById(id);
-let state = {step:0, prop:null, picks:[], prices:{}, loc:null, fuelOn:true, post:'', sub:''};
+let state = {step:0, prop:null, picks:[], prices:{}, loc:null, post:'', sub:''};
 const store = {
   get(k){ try { return JSON.parse(localStorage.getItem('pestrate.'+k)); } catch(e){ return null; } },
   set(k,v){ try { localStorage.setItem('pestrate.'+k, JSON.stringify(v)); } catch(e){} }
 };
-let fuel = Object.assign({}, FUEL_DEFAULTS, store.get('fuel') || {});
 let recent = store.get('recent') || [];
 const PLACES = window.PLACES || [];
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -339,18 +335,20 @@ const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':
 function straightKm(a, b){ const r = d => d*Math.PI/180, dLat = r(b[2]-a[2]), dLng = r(b[3]-a[3]);
   const h = Math.sin(dLat/2)**2 + Math.cos(r(a[2]))*Math.cos(r(b[2]))*Math.sin(dLng/2)**2; return 2*6371*Math.asin(Math.sqrt(h)); }
 const numOr = (v, f) => { const n = Number(v); return v !== '' && v != null && isFinite(n) && n > 0 ? n : f; };
-function fromPlace(){ return fuel.from || DEFAULT_FROM; }
+function fromPlace(){ return DEFAULT_FROM; }
 function travel(){
   if (!state.loc) return null;
   const oneWay = straightKm(fromPlace(), state.loc) * ROAD_FACTOR;
-  const km = oneWay * (fuel.returnTrip !== false ? 2 : 1);
-  const litres = km * numOr(fuel.lp100, FUEL_DEFAULTS.lp100) / 100;
-  const cost = litres * numOr(fuel.diesel, FUEL_DEFAULTS.diesel);
-  const drive = Math.min(oneWay, CITY_KM)/CITY_KMH*60 + Math.max(0, oneWay-CITY_KM)/OPEN_KMH*60;
-  return {oneWay, km, litres, cost, perTrip: Math.ceil(cost/FUEL_ROUND)*FUEL_ROUND, drive};
+  const km = oneWay * (TRAVEL.returnTrip !== false ? 2 : 1);
+  const litres = km * TRAVEL.lp100 / 100;
+  const drive = Math.min(oneWay, CITY_KM)/CITY_KMH*60 + Math.max(0, oneWay-CITY_KM)/OPEN_KMH*60; // minutes one way
+  const driveCost = drive * (TRAVEL.returnTrip !== false ? 2 : 1) / 60 * TIME_RATE;
+  const parking = PARKING[state.loc[1]] || 0;
+  const cost = litres * TRAVEL.perLitre + driveCost + parking;
+  return {oneWay, km, litres, cost, parking, perTrip: Math.ceil(cost/TRAVEL_ROUND)*TRAVEL_ROUND, drive};
 }
 function trips(){ const v = state.picks.filter(k => svcOf(k)).map(visitsOf); return v.length ? Math.max(...v) : 0; }
-function fuelPerTrip(){ const t = travel(); return (t && state.fuelOn) ? t.perTrip : 0; }
+function travelAdd(){ const t = travel(); return t ? t.perTrip : 0; }
 const mins = m => { m = Math.max(5, Math.round(m/5)*5); return m < 60 ? m+' min' : Math.floor(m/60)+'h '+(m%60 ? m%60+'m' : ''); };
 function byPostcode(d){ return d ? PLACES.filter(p => p[1].startsWith(d)) : []; }
 function bySuburb(t, limit=8){ t = String(t||'').trim().toLowerCase(); if (t.length < 2) return [];
@@ -361,7 +359,11 @@ function placeIdx(p){ return PLACES.findIndex(x => x[0] === p[0] && x[1] === p[1
 
 
 function svcKey(k){ const it = ITEMS[k]; return it.svc === 'general' ? state.prop : it.svc; }
-function svcOf(k){ const sk = ITEMS[k].svc ? svcKey(k) : null; return sk ? SERVICES[sk] : null; }
+function svcOf(k){
+  const sk = ITEMS[k].svc ? svcKey(k) : null; if (!sk) return null;
+  const s = SERVICES[sk], t = travelAdd();
+  return t ? {...s, base: s.base + t, std: {charge: r2(s.std.charge + t), earn: s.std.earn}} : s;
+}
 function visitsOf(k){ const s = svcOf(k); return s ? s.visits : (ITEMS[k].visits || 1); }
 function pricePoints(s){
   const pts = [s.std.charge];
@@ -383,6 +385,7 @@ function render(){
   updateFoot();
 }
 function stepProperty(){
+  if (!state.loc){ state.step = 0; return stepWhere(); }
   setProgress(50,'STEP 2 · PROPERTY');
   $('view').innerHTML = `<div class="step">${locChip()}<h2>What type of property?</h2><div class="grid">
     ${PROPERTY.map(p => `<button class="tile ${p.k==='unit'?'wide':''}" data-k="${p.k}"><span class="ic">${p.icon}</span>
@@ -478,7 +481,6 @@ function stepResult(){
     <div class="chiprow">${locChip()}<div class="propchip">${prop.icon} ${prop.name} <button id="chg">Change</button></div></div>
     ${priced.length ? `<div class="sum"><div><small>Customer pays · all visits</small><b id="sCharge"></b><em id="sChargeT"></em></div><div class="e"><small>You earn · all visits</small><b id="sEarn"></b><em id="sEarnT"></em></div></div>` : ''}
     ${[...priced, ...quoted].map(lineHtml).join('')}
-    ${priced.length ? fuelCard() : ''}
     ${priced.length ? `<div class="btns">
       <button class="btn n" id="copy">Copy quote</button><a class="btn l" id="sms" href="#">Text customer</a>
       <a class="btn o" id="wa" href="#">WhatsApp</a><button class="btn o" id="again">New job</button></div>`
@@ -493,8 +495,7 @@ function stepResult(){
     el.querySelector('[data-o=up]').onclick = () => go(idx()+1);
     el.querySelector('[data-o=reset]').onclick = () => { delete state.prices[k]; updateLines(); };
   });
-  $('again').onclick = () => { state = {step:0, prop:null, picks:[], prices:{}, loc:null, fuelOn:true, post:'', sub:''}; render(); window.scrollTo({top:0,behavior:'smooth'}); };
-  if ($('fuelSw')) $('fuelSw').onclick = () => { state.fuelOn = !state.fuelOn; stepResult(); };
+  $('again').onclick = () => { state = {step:0, prop:null, picks:[], prices:{}, loc:null, post:'', sub:''}; render(); window.scrollTo({top:0,behavior:'smooth'}); };
   bindLocChip();
   $('back').onclick = () => { state.step = 2; render(); };
   $('chg').onclick = () => { state.step = 1; render(); };
@@ -502,10 +503,9 @@ function stepResult(){
   updateLines();
 }
 function totals(){
-  let service = 0, earn = 0;
-  state.picks.filter(k => svcOf(k)).forEach(k => { const v = visitsOf(k); service += priceOf(k)*v; earn += earnOf(k)*v; });
-  const fuelTotal = fuelPerTrip() * trips();
-  return {service: r2(service), charge: r2(service + fuelTotal), earn: r2(earn), fuel: fuelTotal, take: r2(earn + fuelTotal)};
+  let charge = 0, earn = 0;
+  state.picks.filter(k => svcOf(k)).forEach(k => { const v = visitsOf(k); charge += priceOf(k)*v; earn += earnOf(k)*v; });
+  return {charge: r2(charge), earn: r2(earn)};
 }
 function updateLines(){
   document.querySelectorAll('[data-line]').forEach(el => {
@@ -523,8 +523,8 @@ function updateLines(){
   const T = totals();
   if ($('sCharge')){
     $('sCharge').textContent = money2(T.charge); $('sEarn').textContent = money2(T.earn);
-    $('sChargeT').textContent = T.fuel ? `incl. ${money2(T.fuel)} fuel` : (state.loc ? 'fuel off' : 'no fuel: add the suburb');
-    $('sEarnT').textContent = T.fuel ? `+ ${money2(T.fuel)} fuel = ${money2(T.take)}` : 'commission';
+    $('sChargeT').textContent = state.loc ? `${state.loc[0]} ${state.loc[1]}` : '';
+    $('sEarnT').textContent = 'commission';
   }
   const msg = quoteText();
   if ($('sms')) $('sms').href = 'sms:?&body=' + encodeURIComponent(msg);
@@ -540,9 +540,8 @@ function quoteText(){
     out.push('', s.name, v>1 ? `${money2(priceOf(k))} per visit. Two visits are required (${money2(priceOf(k)*v)} for both visits).` : `Price: ${money2(priceOf(k))}`,
       'Includes: ' + s.inc.join(', ') + '.', s.vac);
   });
-  const T = totals(), multi = state.picks.filter(k => svcOf(k)).length > 1, n = trips(), f = fuelPerTrip();
-  if (f) out.push('', n > 1 ? `Travel/fuel: ${money2(f)} per visit × ${n} visits = ${money2(f*n)}` : `Travel/fuel: ${money2(f)}`);
-  if (multi || f) out.push('', `Total: ${money2(T.charge)} (AUD${n>1?', all visits':''})`);
+  const T = totals(), multi = state.picks.filter(k => svcOf(k)).length > 1;
+  if (multi) out.push('', `Total: ${money2(T.charge)} (AUD, all visits)`);
   out.push('', `Questions? Call ${PHONE}.`);
   return out.join('\n');
 }
@@ -553,16 +552,14 @@ function updateFoot(){
   $('foot').classList.toggle('on', !!on);
   if (!on) return;
   const T = totals(), oneGerman = priced.length === 1 && visitsOf(priced[0]) > 1;
-  const f = fuelPerTrip();
   if (oneGerman){ // single per-visit service: show per visit
-    $('fCl').textContent = f ? 'Charge per visit + fuel' : 'Charge per visit'; $('fEl').textContent = 'You earn per visit';
-    $('fCharge').textContent = money2(priceOf(priced[0]) + f); $('fEarn').textContent = money2(earnOf(priced[0]));
+    $('fCl').textContent = 'Charge per visit'; $('fEl').textContent = 'You earn per visit';
+    $('fCharge').textContent = money2(priceOf(priced[0])); $('fEarn').textContent = money2(earnOf(priced[0]));
   } else {
     const multiVisit = priced.some(k => visitsOf(k) > 1);
-    $('fCl').textContent = (multiVisit ? 'Job total' : 'Charge customer') + (f ? ' + fuel' : ''); $('fEl').textContent = 'You earn';
+    $('fCl').textContent = multiVisit ? 'Job total' : 'Charge customer'; $('fEl').textContent = 'You earn';
     $('fCharge').textContent = money2(T.charge); $('fEarn').textContent = money2(T.earn);
   }
-  $('fFuel').textContent = f ? `+ ${money2(f)} fuel${oneGerman ? ' a visit' : (trips()>1 ? ' × '+trips() : '')}` : '';
   $('fSend').textContent = state.step === 3 ? 'Send quote' : 'See price →';
 }
 $('fSend').onclick = () => {
@@ -576,20 +573,19 @@ let tt; function toast(t){ const e = $('toast'); e.textContent = t; e.classList.
 function stepWhere(){
   setProgress(25,'STEP 1 · LOCATION');
   const t = travel();
-  let h = `<div class="step"><h2>Where's the job?</h2><p class="hintp">Adds a fuel charge for your drive. It goes on top of the price, and you keep it.</p>`;
+  let h = `<div class="step"><h2>Where's the job?</h2><p class="hintp">Prices are set for the job's area.</p>`;
   if (state.loc){
     h += `<div class="place"><span class="pin">📍</span><span><b>${esc(state.loc[0])} ${state.loc[1]}</b>
-        <small>${Math.round(t.oneWay)} km from ${esc(fromPlace()[0])} · about ${mins(t.drive)} · fuel <b>+${money2(t.perTrip)}</b> a trip</small></span>
+        <small>Prices set for this area</small></span>
         <button class="x" id="clr" aria-label="Change suburb">✕</button></div>
       <button class="btn l go" id="next">Next: property →</button>`;
   } else {
     h += `<div class="loc"><input id="post" class="post" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="Postcode" aria-label="Postcode" value="${esc(state.post)}">
         <button class="gps" id="gps">📍 I'm at the job</button></div>
       <input id="sub" class="subin" autocomplete="off" autocapitalize="words" placeholder="…or type the suburb" aria-label="Suburb" value="${esc(state.sub)}">
-      <div id="matches"></div>
-      <button class="btn o go" id="skip">Skip: no fuel charge</button>`;
+      <div id="matches"></div>`;
   }
-  h += fuelSettings() + `</div>`;
+  h += `</div>`;
   $('view').innerHTML = h;
   if (state.loc){
     $('next').onclick = () => { state.step = 1; render(); scrollCard(); };
@@ -601,9 +597,7 @@ function stepWhere(){
     $('sub').oninput = e => { state.sub = e.target.value; state.post = ''; $('post').value = ''; renderMatches(); };
     $('sub').onkeydown = e => { if (e.key === 'Enter'){ const m = bySuburb(state.sub); if (m.length) pickPlace(m[0]); } };
     $('gps').onclick = () => gpsTo(p => pickPlace(p), 'Job set to ');
-    $('skip').onclick = () => { state.loc = null; state.step = 1; render(); scrollCard(); };
   }
-  bindFuelSettings();
 }
 function renderMatches(){
   const box = $('matches'); if (!box) return;
@@ -617,7 +611,7 @@ function renderMatches(){
   box.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => pickPlace(PLACES[+b.dataset.pl]));
 }
 function pickPlace(p){
-  state.loc = p; state.post = ''; state.sub = '';
+  state.loc = p; state.post = ''; state.sub = ''; state.prices = {};
   recent = [[p[0],p[1]]].concat(recent.filter(r => !(r[0] === p[0] && r[1] === p[1]))).slice(0,6); store.set('recent', recent);
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   render();
@@ -632,56 +626,9 @@ function gpsTo(done, msg){
 }
 function locChip(){
   return state.loc ? `<div class="propchip">📍 ${esc(state.loc[0])} <button data-locchg>Change</button></div>`
-                   : `<div class="propchip muted">📍 No suburb · no fuel <button data-locchg>Add</button></div>`;
+                   : `<div class="propchip muted">📍 Add the suburb <button data-locchg>Add</button></div>`;
 }
 function bindLocChip(){ document.querySelectorAll('[data-locchg]').forEach(b => b.onclick = () => { state.step = 0; render(); scrollCard(); }); }
-function fuelCard(){
-  const t = travel(), n = trips();
-  if (!t) return `<div class="fuel off"><div class="fh"><b>⛽ Travel & fuel</b><button class="btn o sm" data-locchg>Add suburb</button></div>
-      <p>Add the job's suburb to add a fuel charge for your drive.</p></div>`;
-  return `<div class="fuel ${state.fuelOn?'':'off'}">
-    <div class="fh"><b>⛽ Travel & fuel</b><button class="switch ${state.fuelOn?'on':''}" id="fuelSw" aria-pressed="${state.fuelOn}" aria-label="Charge fuel"></button></div>
-    <div class="frow"><span>${esc(fromPlace()[0])} → ${esc(state.loc[0])}</span><span>${Math.round(t.km)} km ${fuel.returnTrip!==false?'there & back':'one way'}</span></div>
-    <div class="frow"><span>Diesel ${t.litres.toFixed(1)} L × ${money2(numOr(fuel.diesel,FUEL_DEFAULTS.diesel))}</span><span>${money2(t.cost)}</span></div>
-    <div class="frow big"><span>Fuel charge${n>1?' per visit':''} <small>(rounded up to $5)</small></span><span>${state.fuelOn ? '+'+money2(t.perTrip) : 'off'}</span></div>
-    ${n>1 && state.fuelOn ? `<div class="frow"><span>${n} visits</span><span>+${money2(t.perTrip*n)}</span></div>` : ''}
-    <p>About ${mins(t.drive)} each way. Fuel goes on top of the price and <b>you keep it</b>. It's not part of PESTABLE's base or your commission.</p>
-  </div>`;
-}
-function fuelSettings(){
-  const f = fuelFromName();
-  return `<details class="fset"><summary>⚙️ Fuel settings · ${money2(numOr(fuel.diesel,3))}/L · ${numOr(fuel.lp100,14)} L/100 km · from ${esc(f)}</summary>
-    <p class="lbl">I drive from</p>
-    <div class="loc"><input id="fromIn" class="subin" autocomplete="off" autocapitalize="words" placeholder="Your suburb or postcode" aria-label="Drive from">
-      <button class="gps" id="fromGps">📍 Here</button></div>
-    <div id="fromMatches"></div>
-    <div class="fgrid">
-      <label><span class="lbl">Diesel ($ per litre)</span><input id="fDiesel" inputmode="decimal" value="${esc(fuel.diesel)}"></label>
-      <label><span class="lbl">Fuel use (L per 100 km)</span><input id="fLp" inputmode="decimal" value="${esc(fuel.lp100)}"></label>
-    </div>
-    <label class="tog"><input type="checkbox" id="fRet" ${fuel.returnTrip!==false?'checked':''}> Count the trip back too</label>
-    <p class="hintp">Distance is a straight line +30% for roads. Saved on this phone.</p>
-    <button class="btn o sm" id="fReset">Reset to $3.00/L and 14 L/100 km</button>
-  </details>`;
-}
-function fuelFromName(){ return fuel.from ? fuel.from[0] : DEFAULT_FROM[0] + ' (default)'; }
-function bindFuelSettings(){
-  const save = () => { store.set('fuel', fuel); };
-  const refresh = () => { const open = true; save(); render(); const d = document.querySelector('.fset'); if (d) d.open = open; };
-  const fm = () => {
-    const v = $('fromIn').value, d = v.replace(/\D/g,'');
-    const m = /^\d{3,4}$/.test(v.trim()) ? byPostcode(d).slice(0,10) : bySuburb(v, 8);
-    $('fromMatches').innerHTML = m.length ? `<div class="pchips">${m.map(p => `<button class="pchip" data-fp="${placeIdx(p)}">${esc(p[0])} <small>${p[1]}</small></button>`).join('')}</div>` : '';
-    $('fromMatches').querySelectorAll('[data-fp]').forEach(b => b.onclick = () => { const p = PLACES[+b.dataset.fp]; fuel.from = [p[0],p[1],p[2],p[3]]; toast('Driving from ' + p[0]); refresh(); });
-  };
-  $('fromIn').oninput = fm;
-  $('fromGps').onclick = () => gpsTo(p => { fuel.from = [p[0],p[1],p[2],p[3]]; refresh(); }, 'Driving from ');
-  $('fDiesel').onchange = e => { fuel.diesel = e.target.value.replace(/[^0-9.]/g,''); refresh(); };
-  $('fLp').onchange = e => { fuel.lp100 = e.target.value.replace(/[^0-9.]/g,''); refresh(); };
-  $('fRet').onchange = e => { fuel.returnTrip = e.target.checked; refresh(); };
-  $('fReset').onclick = () => { fuel = Object.assign({}, FUEL_DEFAULTS, {from: fuel.from}); refresh(); };
-}
-
 /* ===== Price list tab ===== */
 function renderList(){
   const row = (label, t, v) => `<tr><td>${label}</td><td><b>${money2(t.charge*v)}</b></td><td class="e">${money2(t.earn*v)}</td></tr>`;

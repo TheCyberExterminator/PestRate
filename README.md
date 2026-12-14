@@ -4,7 +4,7 @@ A partner pricing app for PESTABLE subcontractors. It's one file (`index.html`) 
 
 ## How a subcontractor uses it
 **⚡ Quick price**
-0. **Where's the job?** Type the postcode or suburb, or tap **📍 I'm at the job** (GPS). This adds a **fuel charge** for the subbie's drive, on top of the price. They keep it all (it isn't part of PESTABLE's base or their commission). **Skip** means no fuel charge.
+0. **Where's the job?** Type the postcode or suburb, or tap **📍 I'm at the job** (GPS). This is required: prices are set for the job's area.
 1. **Property:** unit/apartment, single-storey house or double-storey house. For units, **German cockroach is ticked automatically** because it's the most common unit job.
 2. **What does the job need?** Tick everything that applies:
    - German cockroaches and general pests (general pest is priced by the property).
@@ -18,12 +18,9 @@ A partner pricing app for PESTABLE subcontractors. It's one file (`index.html`) 
 
 **📋 Price list** is grouped by Units, Houses and Fleas.
 
-## Fuel charge
-- Diesel **$3.00/L** and **14 L per 100 km** by default. Subbies can change both in **⚙️ Fuel settings**.
-- Distance is from **where the subbie drives from** (set in Fuel settings by suburb or GPS, saved on the phone; Potts Hill until set) to the job suburb. It's a straight line +30% for roads, counted there and back.
-- Fuel cost is rounded up to the next $5 and charged **per visit**, so German cockroach (2 visits) adds it twice. It can be switched off on the price screen.
-- Suburb list: 1,335 suburbs in Sydney, the Central Coast and the Illawarra (`places.js`, the same list as pricingcal).
-- Defaults are in `FUEL_DEFAULTS` at the top of the `<script>` in `index.html`.
+## Area pricing
+The PESTABLE base (and so the standard price) goes up with the job's area. The subbie's commission doesn't change. The area amount is worked out per visit from Potts Hill and built into the price. It's never shown as a separate line.
+Settings are at the top of the `<script>` in `index.html`: `TRAVEL`, `TIME_RATE`, `PARKING` and `TRAVEL_ROUND`. The suburb list is `places.js` (1,335 suburbs in Sydney, the Central Coast and the Illawarra, the same as pricingcal).
 
 ## Visits
 - **1 visit:** end of lease flea (no active fleas), general pest.
